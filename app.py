@@ -1,4 +1,4 @@
-import os
+ import os
 import base64
 from flask import Flask, render_template, redirect, url_for, request, flash, session
 from flask_sqlalchemy import SQLAlchemy
@@ -10,14 +10,18 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 app = Flask(__name__)
 
-# Secret key configuration for production security
+# Secret key configuration for production session security
 app.secret_key = os.environ.get('SECRET_KEY', 'default-dev-key-change-in-production-12345')
 
-# Dynamic Database URL setup (Uses PostgreSQL if deployed, defaults to SQLite locally)
+# Dynamic Database URL setup
+# Uses PostgreSQL if DATABASE_URL is present in environment, otherwise falls back to local SQLite
 db_url = os.environ.get('DATABASE_URL', 'sqlite:///vault.db')
-# Handle Render/Heroku postgres:// vs postgresql:// compatibility
+
+# Ensure PostgreSQL connection uses the modern psycopg v3 driver (compat with Python 3.14+)
 if db_url.startswith("postgres://"):
-    db_url = db_url.replace("postgres://", "postgresql://", 1)
+    db_url = db_url.replace("postgres://", "postgresql+psycopg://", 1)
+elif db_url.startswith("postgresql://"):
+    db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
 
 app.config['SQLALCHEMY_DATABASE_URI'] = db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
@@ -30,6 +34,7 @@ login_manager.init_app(app)
 login_manager.login_view = 'login'
 
 # --- Database Models ---
+
 class User(UserMixin, db.Model):
     __tablename__ = 'users'
     id = db.Column(db.Integer, primary_key=True)
@@ -55,7 +60,7 @@ def load_user(user_id):
     return User.query.get(int(user_id))
 
 def derive_fernet_key(master_password: str, salt: bytes) -> bytes:
-    """Derives a deterministic AES key from the user's master password."""
+    """Derives a deterministic 32-byte AES key from the master password using PBKDF2."""
     kdf = PBKDF2HMAC(
         algorithm=hashes.SHA256(),
         length=32,
@@ -109,7 +114,7 @@ def login():
 
         if user and check_password_hash(user.password_hash, password):
             login_user(user)
-            # Derive encryption key and save into temporary session memory
+            # Derive encryption key and store in temporary session memory
             session['enc_key'] = derive_fernet_key(password, user.salt).decode()
             return redirect(url_for('dashboard'))
 
