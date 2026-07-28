@@ -1,4 +1,4 @@
- import os
+import os
 import base64
 from flask import Flask, render_template, redirect, url_for, request, flash, session
 from flask_sqlalchemy import SQLAlchemy
