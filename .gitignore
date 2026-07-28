@@ -1,0 +1,6 @@
+vault.db
+instance/
+__pycache__/
+*.pyc
+.env
+venv/

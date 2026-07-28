@@ -1,0 +1,96 @@
+ {% extends 'base.html' %}
+{% block content %}
+<div class="card">
+    <div class="nav-header">
+        <h2 style="margin: 0;">Welcome, {{ current_user.username }} 👋</h2>
+        <a href="{{ url_for('logout') }}" class="btn btn-secondary">Logout</a>
+    </div>
+
+    <h3>Add New Credential</h3>
+    <form method="POST">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+                <label>Service / App</label>
+                <input type="text" name="service" placeholder="e.g. GitHub" required>
+            </div>
+            <div class="form-group">
+                <label>Account Username</label>
+                <input type="text" name="service_username" placeholder="user@domain.com" required>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Password</label>
+            <div style="display: flex; gap: 8px;">
+                <input type="text" id="service_password" name="service_password" placeholder="Enter or generate password" required>
+                <button type="button" class="btn btn-secondary" onclick="generatePassword()">Generate</button>
+            </div>
+        </div>
+        <button type="submit" class="btn">Encrypt & Store</button>
+    </form>
+</div>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h3 style="margin: 0;">Stored Credentials</h3>
+        <input type="text" id="searchInput" onkeyup="filterCredentials()" placeholder="Search services..." style="width: 220px; padding: 6px 12px;">
+    </div>
+
+    {% if credentials %}
+    <table id="credTable">
+        <thead>
+            <tr>
+                <th>Service</th>
+                <th>Username</th>
+                <th>Password</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cred in credentials %}
+            <tr>
+                <td><strong>{{ cred.service }}</strong></td>
+                <td>{{ cred.username }}</td>
+                <td>
+                    <span class="pass-code">{{ cred.password }}</span>
+                </td>
+                <td style="display: flex; gap: 6px;">
+                    <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 12px;" onclick="copyToClipboard('{{ cred.password }}')">Copy</button>
+                    <form action="{{ url_for('delete_credential', cred_id=cred.id) }}" method="POST" onsubmit="return confirm('Delete this item?');">
+                        <button type="submit" class="btn btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: var(--muted); margin: 0;">No passwords stored yet.</p>
+    {% endif %}
+</div>
+
+<script>
+function generatePassword() {
+    const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+";
+    let pass = "";
+    for (let i = 0; i < 16; i++) {
+        pass += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    document.getElementById("service_password").value = pass;
+}
+
+function copyToClipboard(text) {
+    navigator.clipboard.writeText(text);
+    alert("Password copied to clipboard!");
+}
+
+function filterCredentials() {
+    let input = document.getElementById("searchInput").value.toLowerCase();
+    let rows = document.querySelectorAll("#credTable tbody tr");
+    rows.forEach(row => {
+        let service = row.cells[0].innerText.toLowerCase();
+        let username = row.cells[1].innerText.toLowerCase();
+        row.style.display = (service.includes(input) || username.includes(input)) ? "" : "none";
+    });
+}
+</script>
+{% endblock %}
